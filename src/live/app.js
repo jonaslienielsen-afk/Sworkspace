@@ -36,9 +36,38 @@ async function getJson(path) {
     throw new Error('Denne siden trenger den lokale serveren (npm start) for å hente data. Den virker ikke fra en ren filvisning eller GitHub Pages.');
   }
   const body = await res.json();
+  if (res.status === 401 && body.needCode) {
+    showLogin();
+    throw new Error('Skriv inn tilgangskoden for å hente data.');
+  }
   if (!res.ok) throw new Error(body.error || `Feil ${res.status}`);
   return body;
 }
+
+// ---------- access code (only asked for when the server requires one) ----------
+function showLogin() {
+  if (!$('login').hidden) return;
+  $('login').hidden = false;
+  $('loginCode').focus();
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('loginStatus').textContent = '';
+  try {
+    const res = await fetch(`${API}/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: $('loginCode').value }),
+    });
+    const body = await res.json();
+    if (!res.ok) throw new Error(body.error || `Feil ${res.status}`);
+    $('login').hidden = true;
+    $('loginCode').value = '';
+    race.id = null; // load again now that access is granted
+    route();
+  } catch (err) {
+    $('loginStatus').textContent = err.message || 'Får ikke kontakt med serveren.';
+  }
+});
 
 // ---------- favourites ----------
 const favs = new Set(JSON.parse(localStorage.getItem('live-favs') || '[]'));

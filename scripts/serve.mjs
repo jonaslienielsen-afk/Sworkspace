@@ -5,10 +5,14 @@
 //   the key stays here on the server: set NSF_API_KEY before starting.
 //   For offline development set LIVE_FIXTURES to a folder with saved API
 //   responses (races.json, race-<id>.json).
+// - when ACCESS_CODE is set (use this whenever the server is reachable from
+//   the internet), the data requests only work after the visitor has typed
+//   that code once; it is remembered in a cookie.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { normalizeRace, normalizeRaceSummary } from '../src/live/model.js';
 
 const dist = new URL('../dist', import.meta.url).pathname;
@@ -22,6 +26,7 @@ const types = {
 const API = (process.env.NSF_API_URL || 'https://live.api.nsftiming.no/api/livePG').replace(/\/+$/, '');
 const KEY = process.env.NSF_API_KEY || '';
 const FIXTURES = process.env.LIVE_FIXTURES || '';
+const ACCESS = process.env.ACCESS_CODE || '';
 const cache = new Map(); // path -> { at, ttl, body } or { pending }
 
 class HttpError extends Error {
@@ -70,6 +75,50 @@ async function cached(key, ttlFor, load) {
   }
 }
 
+// ---------- access code ----------
+const sign = (text) => createHmac('sha256', ACCESS).update(text).digest('hex');
+const same = (a, b) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+const COOKIE = 'live_access';
+const failures = new Map(); // client address -> { count, since }
+const MAX_FAILURES = 10;
+const FAILURE_WINDOW_MS = 10 * 60 * 1000;
+
+const clientOf = (req) => (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || '';
+
+function hasAccess(req) {
+  if (!ACCESS) return true;
+  const m = (req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]+)`));
+  return !!m && same(m[1], sign('cookie'));
+}
+
+async function login(req, res) {
+  const client = clientOf(req);
+  const f = failures.get(client);
+  if (f && Date.now() - f.since > FAILURE_WINDOW_MS) failures.delete(client);
+  if ((failures.get(client)?.count || 0) >= MAX_FAILURES) throw new HttpError(429, 'For mange forsøk. Vent ti minutter og prøv igjen.');
+  let text = '';
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > 1000) throw new HttpError(400, 'Ugyldig forespørsel.');
+  }
+  let code = '';
+  try { code = String(JSON.parse(text).code ?? ''); } catch { throw new HttpError(400, 'Ugyldig forespørsel.'); }
+  // Compare digests so the check takes the same time whatever was typed.
+  if (!ACCESS || !same(sign(`code:${code}`), sign(`code:${ACCESS}`))) {
+    const cur = failures.get(client) || { count: 0, since: Date.now() };
+    failures.set(client, { count: cur.count + 1, since: cur.since });
+    if (failures.size > 5000) failures.delete(failures.keys().next().value);
+    throw new HttpError(401, 'Feil kode.');
+  }
+  failures.delete(client);
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  res.writeHead(200, {
+    'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+    'Set-Cookie': `${COOKIE}=${sign('cookie')}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`,
+  });
+  res.end('{"ok":true}');
+}
+
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Oslo' });
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
 
@@ -103,6 +152,9 @@ createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname.startsWith('/api/live/')) {
     try {
+      if (url.pathname === '/api/live/login' && req.method === 'POST') return await login(req, res);
+      if (req.method !== 'GET') throw new HttpError(405, 'Ikke støttet.');
+      if (!hasAccess(req)) throw new HttpError(401, 'Tilgangskode kreves.');
       const body = await api(url);
       res.writeHead(200, { 'Content-Type': 'application/json', 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store' });
       res.end(body);
@@ -110,7 +162,7 @@ createServer(async (req, res) => {
       const status = err instanceof HttpError ? err.status : 500;
       if (status === 500) console.error(err);
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      res.end(JSON.stringify({ error: err instanceof HttpError ? err.message : 'Uventet feil i serveren.' }));
+      res.end(JSON.stringify({ error: err instanceof HttpError ? err.message : 'Uventet feil i serveren.', needCode: status === 401 }));
     }
     return;
   }
@@ -123,4 +175,7 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end('Not found');
   }
-}).listen(port, () => console.log(`Serving dist/ on http://localhost:${port}`));
+}).listen(port, () => {
+  console.log(`Serving dist/ on http://localhost:${port}`);
+  if (KEY && !ACCESS) console.log('Note: ACCESS_CODE is not set, so anyone who can reach this server can use the API key through it.');
+});

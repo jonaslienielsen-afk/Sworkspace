@@ -123,6 +123,23 @@ Ask NSF-Timing / EliteTiming of Sweden for a key for your own use. The app does
 not work on GitHub Pages (it has no server); the page says so if opened there.
 Behind an outbound proxy, also set `NODE_USE_ENV_PROXY=1`.
 
+### On a phone, anywhere: deploy to Render
+
+`render.yaml` describes the server as a free Render web service:
+
+1. On [render.com](https://render.com): **New → Blueprint**, connect this
+   repository and pick the branch to deploy.
+2. Fill in the two values Render asks for: `NSF_API_KEY` (the timing API key)
+   and `ACCESS_CODE` (a code of your own choice).
+3. When the deploy is done, open `https://<service-name>.onrender.com/live/`
+   on the phone, type the access code once, and choose *Add to Home Screen*.
+
+`ACCESS_CODE` keeps strangers from using your API key through the server: data
+requests are refused until the visitor has typed the code, which is then
+remembered in a cookie for a year. Ten wrong attempts lock that visitor out for
+ten minutes. On the free plan the service sleeps after about 15 minutes without
+visits, so the first page load after a pause takes up to a minute.
+
 For development without the API, save responses from `GetRaces` as
 `races.json` and from `GetRaceBootstrap/<id>` as `race-<id>.json` in a folder
 and start with `LIVE_FIXTURES=<folder> npm start`.

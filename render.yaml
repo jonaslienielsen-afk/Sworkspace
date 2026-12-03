@@ -1,0 +1,18 @@
+# Render blueprint for the Skirenn live app (see README, "Skirenn live").
+# Render asks for the two secret values when the blueprint is created.
+services:
+  - type: web
+    name: skirenn-live
+    runtime: node
+    region: frankfurt
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node scripts/serve.mjs
+    healthCheckPath: /live/
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NSF_API_KEY # key for the timing API
+        sync: false
+      - key: ACCESS_CODE # code visitors must type once to see data
+        sync: false

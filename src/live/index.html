@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b3d5c">
   <title>Skirenn live</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="../icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="../icon-192.png">
   <link rel="stylesheet" href="live.css">
@@ -20,6 +22,18 @@
   </header>
 
   <main>
+    <form id="loginForm">
+      <div id="login" class="card filters" hidden>
+        <div class="row">
+          <label class="field grow">
+            <span>Tilgangskode</span>
+            <input id="loginCode" type="password" autocomplete="current-password" required>
+          </label>
+          <button class="btn" type="submit">Lås opp</button>
+        </div>
+        <p id="loginStatus" class="status" role="alert"></p>
+      </div>
+    </form>
     <!-- Race picker -->
     <section id="view-list" hidden>
       <div class="card filters">
