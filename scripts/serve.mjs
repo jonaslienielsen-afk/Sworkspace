@@ -26,7 +26,9 @@ const types = {
 };
 
 const API = (process.env.NSF_API_URL || 'https://live.api.nsftiming.no/api/livePG').replace(/\/+$/, '');
-const KEY = process.env.NSF_API_KEY || '';
+const KEY = (process.env.NSF_API_KEY || '').trim();
+// A key pasted with a line break, a space or another stray character cannot be sent as a header.
+const KEY_OK = /^[\x21-\x7e]*$/.test(KEY);
 const FIXTURES = process.env.LIVE_FIXTURES || '';
 const ACCESS = process.env.ACCESS_CODE || '';
 const HOME = /^\/[\w-]+\/$/.test(process.env.HOME_PATH || '') ? process.env.HOME_PATH : '';
@@ -55,6 +57,7 @@ async function upstream(path, fixture) {
     }
   }
   if (!KEY) throw new HttpError(503, 'API-nøkkel mangler. Start serveren med NSF_API_KEY satt.');
+  if (!KEY_OK) throw new HttpError(503, 'API-nøkkelen (NSF_API_KEY) inneholder mellomrom, linjeskift eller andre ugyldige tegn. Lim den inn på nytt.');
   let res;
   try {
     res = await fetch(`${API}${path}`, { headers: { 'X-Api-Key': KEY }, signal: AbortSignal.timeout(30000) });
@@ -201,5 +204,6 @@ createServer(async (req, res) => {
   }
 }).listen(port, () => {
   console.log(`Serving dist/ on http://localhost:${port}`);
+  if (!KEY_OK) console.error('NSF_API_KEY contains whitespace or other characters that cannot be sent; paste it again.');
   if (KEY && !ACCESS) console.log('Note: ACCESS_CODE is not set, so anyone who can reach this server can use the API key through it.');
 });
