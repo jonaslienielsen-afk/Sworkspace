@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b3d5c">
+  <title>Skirenn live</title>
+  <link rel="icon" href="../icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="../icon-192.png">
+  <link rel="stylesheet" href="live.css">
+</head>
+<body>
+  <header class="topbar">
+    <a id="back" class="back" href="#/" hidden aria-label="Tilbake til rennlisten">‹</a>
+    <div class="titles">
+      <h1 id="title">Skirenn live</h1>
+      <p id="subtitle" class="subtitle" hidden></p>
+    </div>
+    <span id="liveBadge" class="badge live" hidden>LIVE</span>
+  </header>
+
+  <main>
+    <!-- Race picker -->
+    <section id="view-list" hidden>
+      <div class="card filters">
+        <div class="row">
+          <label class="field grow">
+            <span>Søk etter renn, sted eller arrangør</span>
+            <input id="raceSearch" type="search" placeholder="F.eks. Gålå" autocomplete="off">
+          </label>
+        </div>
+        <div class="seg" id="racePeriod" role="radiogroup" aria-label="Periode">
+          <button data-v="all" role="radio">Alle</button>
+          <button data-v="today" role="radio">I dag</button>
+          <button data-v="upcoming" role="radio">Kommende</button>
+          <button data-v="past" role="radio">Tidligere</button>
+        </div>
+        <div class="row">
+          <label class="field"><span>Forbund</span><select id="raceFederation"></select></label>
+          <label class="field"><span>Idrett</span><select id="raceSport"></select></label>
+          <label class="check"><input id="raceLiveOnly" type="checkbox"> Bare pågående</label>
+        </div>
+        <form id="openForm" class="row open">
+          <label class="field grow">
+            <span>Åpne direkte med renn-ID eller lenke fra live.nsftiming.no</span>
+            <input id="openRef" type="text" placeholder="2926 eller https://live.nsftiming.no/live/2926" autocomplete="off">
+          </label>
+          <button class="btn" type="submit">Åpne</button>
+        </form>
+      </div>
+      <p id="listStatus" class="status" role="status"></p>
+      <div id="raceList"></div>
+      <button id="loadOlder" class="btn wide" hidden>Hent eldre renn</button>
+    </section>
+
+    <!-- One race -->
+    <section id="view-race" hidden>
+      <nav class="tabs" id="tabs" aria-label="Visning">
+        <button data-v="start">Startliste</button>
+        <button data-v="results">Resultater</button>
+        <button data-v="live">Live</button>
+      </nav>
+
+      <div class="card filters">
+        <div class="row">
+          <label class="field" id="f-class"><span>Klasse</span><select data-f="classId"></select></label>
+          <label class="field" id="f-level"><span>Runde</span><select data-f="level"></select></label>
+          <label class="field" id="f-point"><span>Passering</span><select data-f="point"></select></label>
+          <label class="field grow">
+            <span>Søk navn, klubb eller startnummer</span>
+            <input data-f="q" type="search" autocomplete="off">
+          </label>
+        </div>
+        <details id="moreFilters">
+          <summary>Flere filtre <span id="moreCount" class="count" hidden></span></summary>
+          <div class="row">
+            <label class="field" id="f-status"><span>Status</span><select data-f="status"></select></label>
+            <label class="field" id="f-club"><span>Klubb</span><select data-f="club"></select></label>
+            <label class="field" id="f-team"><span>Team</span><select data-f="team"></select></label>
+            <label class="field" id="f-region"><span>Krets</span><select data-f="region"></select></label>
+            <label class="field" id="f-nation"><span>Nasjon</span><select data-f="nation"></select></label>
+          </div>
+        </details>
+        <div class="row tools">
+          <label class="check"><input data-f="favOnly" type="checkbox"> Bare favoritter ★</label>
+          <button id="resetFilters" class="link" type="button">Nullstill filtre</button>
+          <span class="spacer"></span>
+          <label class="check"><input id="auto" type="checkbox"> Oppdater automatisk</label>
+          <button id="refresh" class="btn small" type="button">Oppdater</button>
+        </div>
+      </div>
+
+      <p id="raceStatus" class="status" role="status"></p>
+      <div id="summary" class="chips"></div>
+      <div id="content"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

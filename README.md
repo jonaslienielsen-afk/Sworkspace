@@ -61,7 +61,7 @@ src/
   sw.js                    offline cache (file list filled in at build)
   sample-list.csv          example list
 scripts/build.mjs          copies src/ and OCR/barcode libraries into dist/
-scripts/serve.mjs          tiny local web server
+scripts/serve.mjs          tiny local web server (also the data proxy for /live/)
 test/matcher.test.mjs      unit tests
 ```
 
@@ -89,3 +89,50 @@ offline.
 - Data: `glide/glide_data.py` is the source; run `python3 glide/build_tables.py`
   to regenerate the tables and `src/glide/data.json` after adding a test.
 - Method and back-testing: `glide/predict.py`, `glide/validate.py`, `glide/RESULTS.md`
+
+## Skirenn live (`/live/`)
+
+A third app: pick a ski race timed with NSF-Timing / EliteTiming and follow
+start lists, results and live passings. The interface is in Norwegian.
+
+- **Race picker**: search, period (today / upcoming / earlier), federation,
+  sport, "only ongoing", or open a race directly by id or by pasting a
+  `live.nsftiming.no/live/<id>` link.
+- **Startliste / Resultater / Live**: per class and round (qualification,
+  heats, finals). Results can be shown at the finish, at any intermediate
+  point or for a section of the course; tap a skier to see all their splits.
+  The live tab lists the latest passings, newest first, and marks new ones.
+- **Filters**: class, round, timing point, free-text search (name, club, bib),
+  status (not started / on course / finished / DNF / DNS / DSQ), club, team,
+  region (krets), nation and favourites. Ranks and gaps always refer to the
+  whole class, so they stay correct when the list is filtered. The filters are
+  kept in the address, so a view can be bookmarked or shared.
+- **Automatic refresh** every 10 seconds, on by default for races that are
+  ongoing or take place today.
+
+### Running it
+
+The timing API needs a key and does not accept calls from other web pages, so
+this app only works through the local server, which keeps the key:
+
+```bash
+NSF_API_KEY=<your key> npm start     # then open http://localhost:8080/live/
+```
+
+Ask NSF-Timing / EliteTiming of Sweden for a key for your own use. The app does
+not work on GitHub Pages (it has no server); the page says so if opened there.
+Behind an outbound proxy, also set `NODE_USE_ENV_PROXY=1`.
+
+For development without the API, save responses from `GetRaces` as
+`races.json` and from `GetRaceBootstrap/<id>` as `race-<id>.json` in a folder
+and start with `LIVE_FIXTURES=<folder> npm start`.
+
+- App: `src/live/` (`model.js` holds the data model and all filtering/ranking,
+  tested in `test/live.test.mjs`)
+- Proxy: `scripts/serve.mjs` (`/api/live/races`, `/api/live/race/<id>`); it
+  shrinks the API's multi-megabyte race document to what the app needs and
+  caches it for 5 seconds during a race.
+
+Known limits: updates are fetched by polling (the timing system's push channel
+is not used), sprint heats are listed per heat without a combined final
+ranking, and relay and biathlon shooting details are not shown.
