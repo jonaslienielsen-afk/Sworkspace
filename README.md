@@ -131,8 +131,9 @@ Behind an outbound proxy, also set `NODE_USE_ENV_PROXY=1`.
    repository and pick the branch to deploy.
 2. Fill in the two values Render asks for: `NSF_API_KEY` (the timing API key)
    and `ACCESS_CODE` (a code of your own choice).
-3. When the deploy is done, open `https://<service-name>.onrender.com/live/`
-   on the phone, type the access code once, and choose *Add to Home Screen*.
+3. When the deploy is done, open `https://<service-name>.onrender.com/` on
+   the phone (the blueprint sets `HOME_PATH=/live/`, so the front page goes
+   straight to this app), type the access code once, and choose *Add to Home Screen*.
 
 `ACCESS_CODE` keeps strangers from using your API key through the server: data
 requests are refused until the visitor has typed the code, which is then

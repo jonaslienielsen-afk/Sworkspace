@@ -12,6 +12,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22
+      - key: HOME_PATH # the front page opens the live app
+        value: /live/
       - key: NSF_API_KEY # key for the timing API
         sync: false
       - key: ACCESS_CODE # code visitors must type once to see data

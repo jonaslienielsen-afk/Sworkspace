@@ -8,6 +8,8 @@
 // - when ACCESS_CODE is set (use this whenever the server is reachable from
 //   the internet), the data requests only work after the visitor has typed
 //   that code once; it is remembered in a cookie.
+// - HOME_PATH (e.g. /live/) makes the site's front page open that app instead
+//   of the serial scanner, for a deployment that exists for one of the apps.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join, extname, normalize } from 'node:path';
@@ -27,6 +29,17 @@ const API = (process.env.NSF_API_URL || 'https://live.api.nsftiming.no/api/liveP
 const KEY = process.env.NSF_API_KEY || '';
 const FIXTURES = process.env.LIVE_FIXTURES || '';
 const ACCESS = process.env.ACCESS_CODE || '';
+const HOME = /^\/[\w-]+\/$/.test(process.env.HOME_PATH || '') ? process.env.HOME_PATH : '';
+// With HOME_PATH the scanner's offline cache would keep showing the scanner on
+// the front page of phones that opened it before, so its service worker is
+// replaced by one that clears the cache and removes itself.
+const RETIRE_SW = `self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (event) => event.waitUntil((async () => {
+  for (const key of await caches.keys()) await caches.delete(key);
+  await self.registration.unregister();
+  for (const client of await self.clients.matchAll({ type: 'window' })) client.navigate(client.url);
+})()));
+`;
 const cache = new Map(); // path -> { at, ttl, body } or { pending }
 
 class HttpError extends Error {
@@ -164,6 +177,14 @@ createServer(async (req, res) => {
       res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
       res.end(JSON.stringify({ error: err instanceof HttpError ? err.message : 'Uventet feil i serveren.', needCode: status === 401 }));
     }
+    return;
+  }
+  if (HOME && url.pathname === '/') {
+    res.writeHead(302, { Location: HOME, 'Cache-Control': 'no-store' }).end();
+    return;
+  }
+  if (HOME && url.pathname === '/sw.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }).end(RETIRE_SW);
     return;
   }
   let path = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');

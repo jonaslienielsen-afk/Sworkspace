@@ -1,4 +1,4 @@
-// Offline cache. __VERSION__ and __FILES__ are filled in by scripts/build.mjs.
+// Offline cache. The version and file list below are filled in by scripts/build.mjs.
 const CACHE = 'ski-serial-__VERSION__';
 const FILES = __FILES__;
 
