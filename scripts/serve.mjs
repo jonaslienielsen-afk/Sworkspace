@@ -58,8 +58,11 @@ async function upstream(path, fixture) {
   let res;
   try {
     res = await fetch(`${API}${path}`, { headers: { 'X-Api-Key': KEY }, signal: AbortSignal.timeout(30000) });
-  } catch {
-    throw new HttpError(502, 'Fikk ikke kontakt med tidtaker-API-et.');
+  } catch (err) {
+    // Say why, in the log and to the user, so a blocked or slow connection can be told apart.
+    const code = err.cause?.code || err.name || 'ukjent feil';
+    console.error(`Timing API request failed: ${path}: ${code}: ${err.cause?.message || err.message}`);
+    throw new HttpError(502, `Fikk ikke kontakt med tidtaker-API-et (${code}).`);
   }
   if (res.status === 401 || res.status === 403) throw new HttpError(502, 'Tidtaker-API-et avviste nøkkelen.');
   if (res.status === 404) throw new HttpError(404, 'Fant ikke rennet.');

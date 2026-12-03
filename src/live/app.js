@@ -92,7 +92,7 @@ function route() {
 window.addEventListener('hashchange', route);
 
 // ---------- race picker ----------
-const list = { races: [], loaded: false, loading: false, oldest: null, noOlder: false, period: 'all' };
+const list = { races: [], loaded: false, loading: false, error: '', oldest: null, noOlder: false, period: 'all' };
 
 function mergeRaces(more) {
   const seen = new Set(list.races.map((r) => r.id));
@@ -107,7 +107,8 @@ function mergeRaces(more) {
 async function loadRaces() {
   if (list.loading) return;
   list.loading = true;
-  $('listStatus').textContent = 'Henter renn …';
+  list.error = '';
+  renderRaces();
   try {
     const t = today();
     const [past, coming] = await Promise.all([getJson(`/races?to=${t}`), getJson(`/races?from=${t}&asc=1`)]);
@@ -116,11 +117,11 @@ async function loadRaces() {
     list.noOlder = past.length < 40;
     list.loaded = true;
     fillRaceSelects();
-    renderRaces();
   } catch (err) {
-    $('listStatus').textContent = err.message;
+    list.error = err.message;
   } finally {
     list.loading = false;
+    renderRaces();
   }
 }
 
@@ -195,9 +196,11 @@ function renderRaces() {
   }
   if (lastDate) html += '</ul>';
   $('raceList').innerHTML = html;
-  $('listStatus').textContent = rows.length
-    ? `${rows.length} renn`
+  $('listStatus').textContent = list.loading ? 'Henter renn …'
+    : list.error ? list.error
+    : rows.length ? `${rows.length} renn`
     : list.loaded ? 'Ingen renn passer filtrene. Prøv «Hent eldre renn» eller endre filtrene.' : '';
+  $('retryList').hidden = !list.error || list.loading;
   $('loadOlder').hidden = !list.loaded || list.noOlder || list.period === 'upcoming' || list.period === 'today';
 }
 
@@ -220,6 +223,7 @@ $('racePeriod').addEventListener('click', (e) => {
   renderRaces();
 });
 $('loadOlder').addEventListener('click', loadOlder);
+$('retryList').addEventListener('click', loadRaces);
 $('openForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const id = parseRaceRef($('openRef').value);
